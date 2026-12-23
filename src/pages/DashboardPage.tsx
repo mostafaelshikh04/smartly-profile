@@ -44,7 +44,7 @@ import {
   updateLinkRecord,
   updateProfileDetails,
 } from '../firebase/services';
-import { compressLogoFile, dataUrlByteLength } from '../utils/image';
+import { compressLogoFile, dataUrlByteLength, type CompressedLogo } from '../utils/image';
 import type { Language, LinkRecord, PlatformId, ProfileRecord } from '../types/models';
 import { getPlatformLabel, PLATFORMS } from '../utils/platforms';
 import { getPlatformTileColor } from '../components/brandMarks';
@@ -205,12 +205,33 @@ export function DashboardPage() {
     if (!file || !targetUid || !canEdit) return;
 
     setUploadingLogo(true);
-    try {
-      // Compress in the browser and keep the result inline on the profile doc.
-      const compressed = await compressLogoFile(file);
-      setLogoUrl(compressed.dataUrl);
-      setProfileErrors((prev) => ({ ...prev, logoUrl: undefined }));
 
+    // Step 1: read and compress the image. Only this step can produce an
+    // "could not read this image" message.
+    let compressed: CompressedLogo;
+    try {
+      compressed = await compressLogoFile(file);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message === 'INVALID_LOGO_TYPE') {
+        showToast('error', t.dashboard.profile.logoErrorType);
+      } else if (message === 'INVALID_LOGO_SIZE') {
+        showToast('error', t.dashboard.profile.logoErrorSize);
+      } else if (message === 'LOGO_TOO_LARGE' || message === 'PROFILE_DOC_TOO_LARGE') {
+        showToast('error', t.dashboard.profile.logoErrorTooLarge);
+      } else {
+        showToast('error', t.dashboard.profile.logoErrorGeneric);
+      }
+      setUploadingLogo(false);
+      return;
+    }
+
+    setLogoUrl(compressed.dataUrl);
+    setProfileErrors((prev) => ({ ...prev, logoUrl: undefined }));
+
+    // Step 2: save. The image is already fine here, so a failure is a save
+    // failure and must not be reported as an unreadable file.
+    try {
       if (profile) {
         await updateProfileDetails(targetUid, {
           businessName: businessName.trim() || profile.businessName,
@@ -227,16 +248,8 @@ export function DashboardPage() {
         )} KB)`
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : '';
-      if (message === 'INVALID_LOGO_TYPE') {
-        showToast('error', t.dashboard.profile.logoErrorType);
-      } else if (message === 'INVALID_LOGO_SIZE') {
-        showToast('error', t.dashboard.profile.logoErrorSize);
-      } else if (message === 'LOGO_TOO_LARGE' || message === 'PROFILE_DOC_TOO_LARGE') {
-        showToast('error', t.dashboard.profile.logoErrorTooLarge);
-      } else {
-        showToast('error', t.dashboard.profile.logoErrorGeneric);
-      }
+      console.error('Logo save failed:', err);
+      showToast('error', t.dashboard.profile.logoErrorSave);
     } finally {
       setUploadingLogo(false);
     }
