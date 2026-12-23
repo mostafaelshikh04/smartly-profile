@@ -143,7 +143,22 @@ export async function getPublicProfileByUsername(rawUsername: string): Promise<{
     handleFirestoreError(error, OperationType.GET, slugPath);
   }
 
-  const profile = await getProfileByUid(slugData.uid);
+  const linksPath = LINKS_COL;
+  const linksQuery = query(
+    collection(db, LINKS_COL),
+    where('uid', '==', slugData.uid),
+    where('isActive', '==', true),
+    limit(VALIDATION_LIMITS.MAX_LINKS_PER_PROFILE)
+  );
+
+  // Profile and links in one round trip instead of two sequential ones.
+  const [profile, linksSnap] = await Promise.all([
+    getProfileByUid(slugData.uid),
+    getDocs(linksQuery).catch((error) => {
+      handleFirestoreError(error, OperationType.LIST, linksPath);
+    }),
+  ]);
+
   if (!profile) {
     return { profile: null, links: [] };
   }
@@ -153,22 +168,10 @@ export async function getPublicProfileByUsername(rawUsername: string): Promise<{
     return { profile, links: [] };
   }
 
-  const linksPath = LINKS_COL;
-  try {
-    const q = query(
-      collection(db, LINKS_COL),
-      where('uid', '==', slugData.uid),
-      where('isActive', '==', true),
-      limit(VALIDATION_LIMITS.MAX_LINKS_PER_PROFILE)
-    );
-    const snap = await getDocs(q);
-    const links = snap.docs
-      .map((d) => d.data() as LinkRecord)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-    return { profile, links };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, linksPath);
-  }
+  const links = linksSnap.docs
+    .map((d) => d.data() as LinkRecord)
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+  return { profile, links };
 }
 
 /**
