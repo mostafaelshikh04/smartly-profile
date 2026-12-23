@@ -12,6 +12,7 @@ import {
 import {
   buildPublicProfileUrl,
   getDisplayDomainUrl,
+  isSafeCoverUrl,
   isSafeHref,
   isSafeImageUrl,
 } from '../utils/validation';
@@ -20,7 +21,10 @@ import { PlatformIcon } from './PlatformIcon';
 import { getBasePath } from '../utils/validation';
 
 interface PublicProfileViewProps {
-  profile: Pick<ProfileRecord, 'username' | 'businessName' | 'description' | 'logoUrl' | 'language'>;
+  profile: Pick<
+    ProfileRecord,
+    'username' | 'businessName' | 'description' | 'logoUrl' | 'coverUrl' | 'language'
+  >;
   links: LinkRecord[];
   compactPreview?: boolean;
   displayLang?: Language;
@@ -56,6 +60,8 @@ export function PublicProfileView({
   );
 
   const safeLogo = isSafeImageUrl(profile.logoUrl) && profile.logoUrl.trim() !== '' && !imgFailed;
+  const coverValue = (profile.coverUrl ?? '').trim();
+  const safeCover = isSafeCoverUrl(coverValue) && coverValue !== '';
   const trimmedName = (profile.businessName || profile.username || 'ST').trim();
   const hasArabic = /[\u0600-\u06FF]/.test(trimmedName);
   const initials = hasArabic
@@ -245,15 +251,45 @@ export function PublicProfileView({
 
   if (compactPreview) {
     return (
-      <div dir={dir} className="w-full bg-white">
-        {card}
+      <div dir={dir} className={safeCover ? 'relative w-full overflow-hidden bg-[#0B0B0F] p-4' : 'w-full bg-white'}>
+        {safeCover && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div
+              className="absolute inset-0 bg-cover bg-center"
+              style={{
+                backgroundImage: `url("${coverValue}")`,
+                filter: 'blur(6px)',
+                transform: 'scale(1.08)',
+              }}
+            />
+            <div className="absolute inset-0 bg-[#0B0B0F]/65" />
+          </div>
+        )}
+        <div className="relative">{card}</div>
       </div>
     );
   }
 
   return (
     <div dir={dir} className="brand-surface relative min-h-svh w-full text-white">
-      <div aria-hidden="true" className="brand-grid pointer-events-none absolute inset-0" />
+      {safeCover && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          {/* The merchant's own cover, softened and darkened so the white card
+              and the white header/footer text keep their contrast. */}
+          <div
+            className="absolute inset-0 bg-cover bg-center"
+            style={{
+              backgroundImage: `url("${coverValue}")`,
+              filter: 'blur(6px)',
+              transform: 'scale(1.08)',
+            }}
+          />
+          <div className="absolute inset-0 bg-[#0B0B0F]/65" />
+        </div>
+      )}
+      {!safeCover && (
+        <div aria-hidden="true" className="brand-grid pointer-events-none absolute inset-0" />
+      )}
       <div className="relative mx-auto flex min-h-svh w-full max-w-[560px] flex-col px-4 py-5 sm:px-6 sm:py-6">
         <header className="flex items-center justify-between gap-4">
           <a href={`${getBasePath()}/`} dir="ltr" className="brand-dot text-sm font-bold tracking-tight text-white">

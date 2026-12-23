@@ -37,6 +37,8 @@ export interface ProfileRecord {
   businessName: string;
   description: string;
   logoUrl: string;
+  /** Merchant-uploaded background image for the public page (inline data URL). */
+  coverUrl?: string;
   language: Language;
   isPublished?: boolean;
   updatedAt?: unknown;

@@ -29,6 +29,7 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   getSafeLinkId,
   isValidSlug,
+  isSafeCoverUrl,
   isSafeImageUrl,
   normalizeSlug,
   VALIDATION_LIMITS,
@@ -202,6 +203,7 @@ export async function updateProfileDetails(
     businessName: string;
     description: string;
     logoUrl: string;
+    coverUrl?: string;
     language: Language;
   }
 ): Promise<void> {
@@ -210,10 +212,21 @@ export async function updateProfileDetails(
   if (!isSafeImageUrl(logoUrl)) {
     throw new Error('INVALID_LOGO');
   }
+  const coverUrl = updates.coverUrl === undefined ? undefined : updates.coverUrl.trim();
+  if (coverUrl !== undefined && !isSafeCoverUrl(coverUrl)) {
+    throw new Error('INVALID_COVER');
+  }
+  if (
+    coverUrl !== undefined &&
+    logoUrl.length + coverUrl.length > VALIDATION_LIMITS.PROFILE_IMAGES_MAX_CHARS
+  ) {
+    throw new Error('PROFILE_DOC_TOO_LARGE');
+  }
   const payload = {
     businessName: updates.businessName.trim().slice(0, VALIDATION_LIMITS.BUSINESS_NAME_MAX),
     description: updates.description.slice(0, VALIDATION_LIMITS.DESCRIPTION_MAX),
     logoUrl,
+    ...(coverUrl === undefined ? {} : { coverUrl }),
     language: updates.language,
   };
   assertProfileDocumentFits(payload);

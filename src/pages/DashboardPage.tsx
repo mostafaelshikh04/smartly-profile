@@ -44,7 +44,7 @@ import {
   updateLinkRecord,
   updateProfileDetails,
 } from '../firebase/services';
-import { compressLogoFile, dataUrlByteLength, type CompressedLogo } from '../utils/image';
+import { compressCoverFile, compressLogoFile, dataUrlByteLength, type CompressedLogo } from '../utils/image';
 import type { Language, LinkRecord, PlatformId, ProfileRecord } from '../types/models';
 import { getPlatformLabel, PLATFORMS } from '../utils/platforms';
 import { getPlatformTileColor } from '../components/brandMarks';
@@ -80,14 +80,17 @@ export function DashboardPage() {
   const [businessName, setBusinessName] = useState('');
   const [description, setDescription] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
   const [profileLang, setProfileLang] = useState<Language>('en');
   const [profileErrors, setProfileErrors] = useState<{
     businessName?: string;
     description?: string;
     logoUrl?: string;
+    coverUrl?: string;
   }>({});
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
 
   // Links modal & actions
   const [linkModalOpen, setLinkModalOpen] = useState(false);
@@ -100,6 +103,7 @@ export function DashboardPage() {
   // Feedback toast
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
 
   const canEdit = isAdmin || isActiveAccount;
 
@@ -134,6 +138,7 @@ export function DashboardPage() {
           setBusinessName(loadedProfile.businessName);
           setDescription(loadedProfile.description);
           setLogoUrl(loadedProfile.logoUrl);
+          setCoverUrl(loadedProfile.coverUrl ?? '');
           setProfileLang(loadedProfile.language);
         }
       } catch {
@@ -157,16 +162,17 @@ export function DashboardPage() {
       businessName: businessName || profile?.businessName || 'Your Business',
       description,
       logoUrl,
+      coverUrl,
       language: profileLang,
     }),
-    [profile, businessName, description, logoUrl, profileLang]
+    [profile, businessName, description, logoUrl, coverUrl, profileLang]
   );
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     if (!targetUid || !profile || !canEdit) return;
 
-    const validation = validateProfileInput({ businessName, description, logoUrl });
+    const validation = validateProfileInput({ businessName, description, logoUrl, coverUrl });
     if (!validation.valid) {
       setProfileErrors(validation.errors);
       return;
@@ -179,6 +185,7 @@ export function DashboardPage() {
         businessName,
         description,
         logoUrl,
+        coverUrl,
         language: profileLang,
       });
       setProfile((prev) =>
@@ -188,6 +195,7 @@ export function DashboardPage() {
               businessName: businessName.trim(),
               description,
               logoUrl: logoUrl.trim(),
+              coverUrl: coverUrl.trim(),
               language: profileLang,
             }
           : prev
@@ -238,6 +246,7 @@ export function DashboardPage() {
           businessName: businessName.trim() || profile.businessName,
           description,
           logoUrl: compressed.dataUrl,
+          coverUrl,
           language: profileLang,
         });
         setProfile((prev) => (prev ? { ...prev, logoUrl: compressed.dataUrl } : prev));
@@ -253,6 +262,70 @@ export function DashboardPage() {
       showToast('error', t.dashboard.profile.logoErrorSave);
     } finally {
       setUploadingLogo(false);
+    }
+  };
+
+  const handleCoverFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !targetUid || !canEdit) return;
+
+    setUploadingCover(true);
+
+    // The logo and the cover share one Firestore document, so the cover only
+    // gets whatever room the logo leaves inside the combined budget.
+    const logoChars = logoUrl.trim().length;
+    const remaining = VALIDATION_LIMITS.PROFILE_IMAGES_MAX_CHARS - logoChars;
+
+    let compressed: CompressedLogo;
+    try {
+      compressed = await compressCoverFile(file, remaining);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message === 'INVALID_LOGO_TYPE') {
+        showToast('error', t.dashboard.profile.coverErrorType);
+      } else if (message === 'INVALID_LOGO_SIZE') {
+        showToast('error', t.dashboard.profile.coverErrorSize);
+      } else if (message === 'LOGO_TOO_LARGE' || message === 'PROFILE_DOC_TOO_LARGE') {
+        showToast('error', t.dashboard.profile.coverErrorTooLarge);
+      } else {
+        showToast('error', t.dashboard.profile.coverErrorGeneric);
+      }
+      setUploadingCover(false);
+      return;
+    }
+
+    if (logoChars + compressed.chars > VALIDATION_LIMITS.PROFILE_IMAGES_MAX_CHARS) {
+      showToast('error', t.dashboard.profile.coverErrorTooLarge);
+      setUploadingCover(false);
+      return;
+    }
+
+    setCoverUrl(compressed.dataUrl);
+    setProfileErrors((prev) => ({ ...prev, coverUrl: undefined }));
+
+    try {
+      if (profile) {
+        await updateProfileDetails(targetUid, {
+          businessName: businessName.trim() || profile.businessName,
+          description,
+          logoUrl,
+          coverUrl: compressed.dataUrl,
+          language: profileLang,
+        });
+        setProfile((prev) => (prev ? { ...prev, coverUrl: compressed.dataUrl } : prev));
+      }
+      showToast(
+        'success',
+        `${t.dashboard.profile.savedToast} (${compressed.width}×${compressed.height}, ${Math.round(
+          dataUrlByteLength(compressed.dataUrl) / 1024
+        )} KB)`
+      );
+    } catch (err) {
+      console.error('Cover save failed:', err);
+      showToast('error', t.dashboard.profile.coverErrorSave);
+    } finally {
+      setUploadingCover(false);
     }
   };
 
@@ -662,6 +735,76 @@ export function DashboardPage() {
                       </div>
                       {profileErrors.logoUrl && (
                         <p className="mt-1.5 text-xs text-red-600">{profileErrors.logoUrl}</p>
+                      )}
+                    </div>
+
+                    {/* Cover Image */}
+                    <div>
+                      <label className="block text-sm font-semibold text-[#0B0B0F] mb-2">
+                        {t.dashboard.profile.coverLabel}
+                      </label>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                        <div className="relative h-24 w-full sm:w-56 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-[#0B0B0F] flex items-center justify-center">
+                          {coverUrl ? (
+                            <>
+                              <img
+                                src={coverUrl}
+                                alt={t.dashboard.profile.coverLabel}
+                                className="absolute inset-0 h-full w-full object-cover opacity-80"
+                              />
+                              <div className="absolute inset-0 bg-[#0B0B0F]/50" />
+                              <span className="relative text-[11px] font-medium text-white/80">
+                                {t.dashboard.profile.coverPreviewNote}
+                              </span>
+                            </>
+                          ) : (
+                            <div className="flex flex-col items-center gap-1 text-white/50">
+                              <ImagePlus className="w-5 h-5" />
+                              <span className="text-[11px]">{t.dashboard.profile.coverEmpty}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              ref={coverInputRef}
+                              type="file"
+                              accept="image/*"
+                              onChange={handleCoverFileChange}
+                              className="hidden"
+                            />
+                            <button
+                              type="button"
+                              disabled={!canEdit || uploadingCover}
+                              onClick={() => coverInputRef.current?.click()}
+                              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg border border-slate-300 bg-white text-sm font-semibold text-[#0B0B0F] hover:bg-slate-50 disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              <ImagePlus className="w-4 h-4" />
+                              <span>
+                                {uploadingCover
+                                  ? t.dashboard.profile.uploadingCover
+                                  : t.dashboard.profile.uploadCover}
+                              </span>
+                            </button>
+                            {coverUrl && (
+                              <button
+                                type="button"
+                                disabled={!canEdit}
+                                onClick={() => {
+                                  setCoverUrl('');
+                                  setProfileErrors((prev) => ({ ...prev, coverUrl: undefined }));
+                                }}
+                                className="px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {t.dashboard.profile.removeCover}
+                              </button>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500">{t.dashboard.profile.coverHint}</p>
+                        </div>
+                      </div>
+                      {profileErrors.coverUrl && (
+                        <p className="mt-1.5 text-xs text-red-600">{profileErrors.coverUrl}</p>
                       )}
                     </div>
 

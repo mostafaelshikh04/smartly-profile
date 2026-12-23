@@ -19,6 +19,15 @@ export const VALIDATION_LIMITS = {
   LOGO_UPLOAD_MAX_BYTES: 25 * 1024 * 1024,
   /** Budget for the encoded data URL (~525 KB of image bytes). */
   LOGO_DATA_URL_MAX_CHARS: 700_000,
+  /** Stored cover value: an inline compressed data URL (see utils/image.ts). */
+  COVER_URL_MAX: 800_000,
+  /** Budget for the cover data URL (~420 KB of image bytes). */
+  COVER_DATA_URL_MAX_CHARS: 560_000,
+  /**
+   * Logo and cover live on the same profile document, and Firestore caps a
+   * document at 1 MiB. This keeps both inline images comfortably inside it.
+   */
+  PROFILE_IMAGES_MAX_CHARS: 900_000,
   /** Firestore hard limit for one document. */
   FIRESTORE_DOC_MAX_BYTES: 1_048_576,
   LINK_TITLE_MIN: 1,
@@ -114,6 +123,17 @@ export function isSafeImageUrl(url: string): boolean {
   return SAFE_HTTPS_URL_REGEX.test(trimmed);
 }
 
+/**
+ * The cover is always an image the merchant uploaded, so only the inline
+ * data URL form is accepted (no remote URLs).
+ */
+export function isSafeCoverUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (trimmed === '') return true;
+  if (trimmed.length > VALIDATION_LIMITS.COVER_DATA_URL_MAX_CHARS) return false;
+  return isDataImageUrl(trimmed);
+}
+
 export function formatPlatformUrl(platform: PlatformId, rawValue: string): string {
   const value = rawValue.trim();
   if (!value) return '';
@@ -189,8 +209,12 @@ export function validateProfileInput(input: {
   businessName: string;
   description: string;
   logoUrl: string;
-}): { valid: boolean; errors: Partial<Record<'businessName' | 'description' | 'logoUrl', string>> } {
-  const errors: Partial<Record<'businessName' | 'description' | 'logoUrl', string>> = {};
+  coverUrl?: string;
+}): {
+  valid: boolean;
+  errors: Partial<Record<'businessName' | 'description' | 'logoUrl' | 'coverUrl', string>>;
+} {
+  const errors: Partial<Record<'businessName' | 'description' | 'logoUrl' | 'coverUrl', string>> = {};
   const name = input.businessName.trim();
   if (name.length < VALIDATION_LIMITS.BUSINESS_NAME_MIN || name.length > VALIDATION_LIMITS.BUSINESS_NAME_MAX) {
     errors.businessName = 'Business name must be between 1 and 80 characters.';
@@ -200,6 +224,16 @@ export function validateProfileInput(input: {
   }
   if (!isSafeImageUrl(input.logoUrl)) {
     errors.logoUrl = 'Logo must be a compressed image under 500 KB. Please upload it again.';
+  }
+  if (input.coverUrl !== undefined && !isSafeCoverUrl(input.coverUrl)) {
+    errors.coverUrl = 'Cover must be a compressed image under 400 KB. Please upload it again.';
+  }
+  if (
+    input.coverUrl !== undefined &&
+    input.logoUrl.trim().length + input.coverUrl.trim().length >
+      VALIDATION_LIMITS.PROFILE_IMAGES_MAX_CHARS
+  ) {
+    errors.coverUrl = 'Logo and cover together are too large. Try a simpler cover image.';
   }
   return { valid: Object.keys(errors).length === 0, errors };
 }

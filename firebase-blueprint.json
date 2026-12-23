@@ -93,6 +93,12 @@
           "pattern": "^($|https://.+)",
           "description": "HTTPS URL for uploaded business logo in Firebase Storage."
         },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 560000,
+          "pattern": "^($|data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$)",
+          "description": "Optional merchant-uploaded cover image, compressed in the browser and stored inline as a base64 data URL. Rendered behind the public profile card."
+        },
         "language": {
           "type": "string",
           "enum": ["en", "ar"],

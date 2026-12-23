@@ -28,6 +28,21 @@ const FALLBACK_STEPS: Array<{ edge: number; quality: number }> = [
   { edge: 192, quality: 0.65 },
 ];
 
+/**
+ * Cover images sit behind the whole public page, so they are kept much larger
+ * than a logo: longest edge 1280px, then progressively smaller and lighter
+ * until the encoded string fits its share of the document budget.
+ */
+const COVER_TARGET_EDGE = 1280;
+const COVER_FALLBACK_STEPS: Array<{ edge: number; quality: number }> = [
+  { edge: COVER_TARGET_EDGE, quality: 0.8 },
+  { edge: COVER_TARGET_EDGE, quality: 0.7 },
+  { edge: 1024, quality: 0.72 },
+  { edge: 960, quality: 0.68 },
+  { edge: 800, quality: 0.64 },
+  { edge: 640, quality: 0.6 },
+];
+
 export function dataUrlByteLength(dataUrl: string): number {
   const comma = dataUrl.indexOf(',');
   if (comma === -1) return dataUrl.length;
@@ -121,10 +136,14 @@ function drawToDataUrl(
 }
 
 /**
- * Compress a picked image file into an inline logo data URL.
+ * Compress a picked image file into an inline data URL that fits `maxChars`.
  * Throws Error('INVALID_LOGO_TYPE' | 'INVALID_LOGO_SIZE' | 'INVALID_LOGO_FILE' | 'LOGO_TOO_LARGE').
  */
-export async function compressLogoFile(file: File): Promise<CompressedLogo> {
+async function compressImageFile(
+  file: File,
+  steps: Array<{ edge: number; quality: number }>,
+  maxChars: number
+): Promise<CompressedLogo> {
   // No allow-list of formats: anything the browser can decode is fine, and the
   // decode step below is the real gate. iPhone photos arrive as HEIC/HEIF (often
   // with an empty or vendor type), which an allow-list rejected before we ever
@@ -155,7 +174,7 @@ export async function compressLogoFile(file: File): Promise<CompressedLogo> {
   }
 
   let best: CompressedLogo | null = null;
-  for (const step of FALLBACK_STEPS) {
+  for (const step of steps) {
     // Prefer WebP (keeps transparency and compresses best); fall back to JPEG.
     let rendered = drawToDataUrl(image.source, image.width, image.height, step.edge, step.quality, 'image/webp', false);
     let mimeType = 'image/webp';
@@ -174,13 +193,30 @@ export async function compressLogoFile(file: File): Promise<CompressedLogo> {
     };
 
     if (!best || candidate.chars < best.chars) best = candidate;
-    if (candidate.chars <= VALIDATION_LIMITS.LOGO_DATA_URL_MAX_CHARS) {
+    if (candidate.chars <= maxChars) {
       return candidate;
     }
   }
 
   if (!best) throw new Error('INVALID_LOGO_FILE');
   throw new Error('LOGO_TOO_LARGE');
+}
+
+/** Compress a picked image into the inline logo stored on the profile. */
+export async function compressLogoFile(file: File): Promise<CompressedLogo> {
+  return compressImageFile(file, FALLBACK_STEPS, VALIDATION_LIMITS.LOGO_DATA_URL_MAX_CHARS);
+}
+
+/**
+ * Compress a picked image into the page cover. `maxChars` is the room left on
+ * the profile document after the logo, so both images always fit together.
+ */
+export async function compressCoverFile(file: File, maxChars: number): Promise<CompressedLogo> {
+  const budget = Math.min(
+    VALIDATION_LIMITS.COVER_DATA_URL_MAX_CHARS,
+    Math.max(120_000, maxChars)
+  );
+  return compressImageFile(file, COVER_FALLBACK_STEPS, budget);
 }
 
 /**
