@@ -115,7 +115,7 @@ export function PublicProfileView({
             {/* Keeps the share chip, the profile URL and the logo edge readable. */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0B0B0F]/45 via-[#0B0B0F]/60 to-[#0B0B0F]/95"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0B0B0F]/70 via-[#0B0B0F]/45 to-[#0B0B0F]/95"
             />
           </>
         )}
@@ -130,7 +130,10 @@ export function PublicProfileView({
           className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#00C2FF]/70 to-transparent"
         />
         <div className="relative flex items-center justify-between gap-4">
-          <span className="font-mono text-[11px] text-white/60 truncate" dir="ltr">
+          <span
+            className={`font-mono text-[11px] truncate ${safeCover ? 'text-white/85' : 'text-white/60'}`}
+            dir="ltr"
+          >
             {getDisplayDomainUrl(profile.username)}
           </span>
           {showShare && (
