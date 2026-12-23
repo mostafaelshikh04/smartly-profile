@@ -99,12 +99,32 @@ export function PublicProfileView({
           : 'w-full overflow-hidden rounded-[26px] bg-white shadow-[0_28px_70px_-28px_rgba(0,0,0,0.85)] ring-1 ring-white/10'
       }
     >
-      {/* Brand banner */}
-      <div className="relative overflow-hidden bg-[#0B0B0F] px-6 pt-5 pb-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 end-[-60px] h-48 w-48 rounded-full bg-[#00C2FF]/25 blur-3xl"
-        />
+      {/* Brand banner — the merchant's cover image when they uploaded one */}
+      <div
+        className={`relative overflow-hidden bg-[#0B0B0F] px-6 pt-5 pb-16 ${
+          safeCover ? 'min-h-[160px]' : ''
+        }`}
+      >
+        {safeCover && (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-cover bg-center"
+              style={{ backgroundImage: `url("${coverValue}")` }}
+            />
+            {/* Keeps the share chip, the profile URL and the logo edge readable. */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0B0B0F]/45 via-[#0B0B0F]/60 to-[#0B0B0F]/95"
+            />
+          </>
+        )}
+        {!safeCover && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 end-[-60px] h-48 w-48 rounded-full bg-[#00C2FF]/25 blur-3xl"
+          />
+        )}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#00C2FF]/70 to-transparent"
@@ -251,45 +271,15 @@ export function PublicProfileView({
 
   if (compactPreview) {
     return (
-      <div dir={dir} className={safeCover ? 'relative w-full overflow-hidden bg-[#0B0B0F] p-4' : 'w-full bg-white'}>
-        {safeCover && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div
-              className="absolute inset-0 bg-cover bg-center"
-              style={{
-                backgroundImage: `url("${coverValue}")`,
-                filter: 'blur(6px)',
-                transform: 'scale(1.08)',
-              }}
-            />
-            <div className="absolute inset-0 bg-[#0B0B0F]/65" />
-          </div>
-        )}
-        <div className="relative">{card}</div>
+      <div dir={dir} className="w-full bg-white">
+        {card}
       </div>
     );
   }
 
   return (
     <div dir={dir} className="brand-surface relative min-h-svh w-full text-white">
-      {safeCover && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          {/* The merchant's own cover, softened and darkened so the white card
-              and the white header/footer text keep their contrast. */}
-          <div
-            className="absolute inset-0 bg-cover bg-center"
-            style={{
-              backgroundImage: `url("${coverValue}")`,
-              filter: 'blur(6px)',
-              transform: 'scale(1.08)',
-            }}
-          />
-          <div className="absolute inset-0 bg-[#0B0B0F]/65" />
-        </div>
-      )}
-      {!safeCover && (
-        <div aria-hidden="true" className="brand-grid pointer-events-none absolute inset-0" />
-      )}
+      <div aria-hidden="true" className="brand-grid pointer-events-none absolute inset-0" />
       <div className="relative mx-auto flex min-h-svh w-full max-w-[560px] flex-col px-4 py-5 sm:px-6 sm:py-6">
         <header className="flex items-center justify-between gap-4">
           <a href={`${getBasePath()}/`} dir="ltr" className="brand-dot text-sm font-bold tracking-tight text-white">
