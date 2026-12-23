@@ -36,6 +36,35 @@ export function dataUrlByteLength(dataUrl: string): number {
   return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
 }
 
+function looksLikeHeic(file: File): boolean {
+  const type = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  return type.includes('heic') || type.includes('heif') || /\.(heic|heif)$/.test(name);
+}
+
+/**
+ * Last resort for iPhone photos: no browser here can decode HEIC, so the file
+ * is converted to JPEG first. The decoder is a dynamic import, so the landing
+ * page and public profiles never download it.
+ */
+async function convertHeicToJpeg(file: File): Promise<File | null> {
+  try {
+    const mod = (await import('heic2any')) as unknown as { default?: unknown };
+    const heic2any = (typeof mod.default === 'function' ? mod.default : mod) as (options: {
+      blob: Blob;
+      toType?: string;
+      quality?: number;
+    }) => Promise<Blob | Blob[]>;
+    const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
+    const blob = Array.isArray(converted) ? converted[0] : converted;
+    if (!blob || typeof blob.size !== 'number' || blob.size === 0) return null;
+    const base = file.name.replace(/\.(heic|heif)$/i, '') || 'logo';
+    return new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
 async function loadImage(file: File): Promise<{ source: CanvasImageSource; width: number; height: number }> {
   if (typeof createImageBitmap === 'function') {
     try {
@@ -110,7 +139,17 @@ export async function compressLogoFile(file: File): Promise<CompressedLogo> {
     throw new Error('INVALID_LOGO_FILE');
   }
 
-  const image = await loadImage(file);
+  let image: { source: CanvasImageSource; width: number; height: number };
+  try {
+    image = await loadImage(file);
+  } catch (error) {
+    // Only HEIC/HEIF (or a file with no type at all) gets the decoder; a plain
+    // corrupt JPG should fail fast rather than pay for a 700 KB download.
+    if (!looksLikeHeic(file) && file.type) throw error;
+    const converted = await convertHeicToJpeg(file);
+    if (!converted) throw error;
+    image = await loadImage(converted);
+  }
   if (!image.width || !image.height) {
     throw new Error('INVALID_LOGO_FILE');
   }

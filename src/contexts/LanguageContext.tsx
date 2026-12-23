@@ -18,10 +18,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      return saved === 'ar' ? 'ar' : 'en';
+      if (saved === 'ar' || saved === 'en') return saved;
     } catch {
-      return 'en';
+      // Storage can be blocked; fall through to the browser language.
     }
+    // First visit: an Arabic browser gets the Arabic UI without hunting for the toggle.
+    const browserLanguage = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+    return browserLanguage.toLowerCase().startsWith('ar') ? 'ar' : 'en';
   });
 
   const dir = language === 'ar' ? 'rtl' : 'ltr';
