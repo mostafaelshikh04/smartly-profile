@@ -49,8 +49,8 @@ import type { Language, LinkRecord, PlatformId, ProfileRecord } from '../types/m
 import { getPlatformLabel, PLATFORMS } from '../utils/platforms';
 import { getPlatformTileColor } from '../components/brandMarks';
 import {
-import { getBasePath } from '../utils/validation';
   assignDisplayOrders,
+  getBasePath,
   getDisplayDomainUrl,
   moveItem,
   validateProfileInput,

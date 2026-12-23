@@ -23,7 +23,7 @@ import {
 } from '../firebase/services';
 import type { CustomerOverview, Language } from '../types/models';
 import {
-import { getBasePath } from '../utils/validation';
+  getBasePath,
   getDisplayDomainUrl,
   getPublicHost,
   isValidEmail,
