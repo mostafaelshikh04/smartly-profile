@@ -193,6 +193,8 @@ export async function getCachedPublicProfileByUsername(rawUsername: string): Pro
 
     const [profileSnap, linksSnap] = await Promise.all([
       getDocFromCache(doc(db, PROFILES_COL, slugData.uid)),
+      // A cached links query can miss on its own; the profile still paints and
+      // the network refresh fills the links in.
       getDocsFromCache(
         query(
           collection(db, LINKS_COL),
@@ -200,13 +202,13 @@ export async function getCachedPublicProfileByUsername(rawUsername: string): Pro
           where('isActive', '==', true),
           limit(VALIDATION_LIMITS.MAX_LINKS_PER_PROFILE)
         )
-      ),
+      ).catch(() => null),
     ]);
 
     if (!profileSnap.exists()) return null;
     const profile = profileSnap.data() as ProfileRecord;
     const links =
-      profile.isPublished === false
+      profile.isPublished === false || !linksSnap
         ? []
         : linksSnap.docs
             .map((d) => d.data() as LinkRecord)

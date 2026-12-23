@@ -39,21 +39,20 @@ export function PublicProfilePage() {
     async function load() {
       setError(false);
 
-      // Repeat visits paint from the device cache immediately, then refresh in
-      // the background. A visitor never needs a session to read a public profile.
-      const cached = await getCachedPublicProfileByUsername(username);
-      if (!active) return;
-      if (cached?.profile) {
+      // Start the network read straight away, and paint from the device cache
+      // whenever it arrives first. A visitor never needs a session to read a
+      // public profile.
+      const network = getPublicProfileByUsername(username);
+      void getCachedPublicProfileByUsername(username).then((cached) => {
+        if (!active || !cached?.profile) return;
         setProfile(cached.profile);
         setLinks(cached.links);
         setLoading(false);
         document.title = `${cached.profile.businessName} — Smartly Tech`;
-      } else {
-        setLoading(true);
-      }
+      });
 
       try {
-        const result = await getPublicProfileByUsername(username);
+        const result = await network;
         if (!active) return;
         setProfile(result.profile);
         setLinks(result.links);
