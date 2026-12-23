@@ -1,4 +1,4 @@
-import { ALLOWED_LOGO_MIME_TYPES, VALIDATION_LIMITS } from './validation';
+import { VALIDATION_LIMITS } from './validation';
 
 export interface CompressedLogo {
   dataUrl: string;
@@ -96,7 +96,11 @@ function drawToDataUrl(
  * Throws Error('INVALID_LOGO_TYPE' | 'INVALID_LOGO_SIZE' | 'INVALID_LOGO_FILE' | 'LOGO_TOO_LARGE').
  */
 export async function compressLogoFile(file: File): Promise<CompressedLogo> {
-  if (!ALLOWED_LOGO_MIME_TYPES.includes(file.type as (typeof ALLOWED_LOGO_MIME_TYPES)[number])) {
+  // No allow-list of formats: anything the browser can decode is fine, and the
+  // decode step below is the real gate. iPhone photos arrive as HEIC/HEIF (often
+  // with an empty or vendor type), which an allow-list rejected before we ever
+  // tried to read them. Only a clearly non-image file is refused here.
+  if (file.type && !file.type.startsWith('image/')) {
     throw new Error('INVALID_LOGO_TYPE');
   }
   if (file.size > VALIDATION_LIMITS.LOGO_UPLOAD_MAX_BYTES) {

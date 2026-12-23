@@ -15,8 +15,8 @@ export const VALIDATION_LIMITS = {
   LOGO_URL_MAX: 800_000,
   /** Legacy remote logo URLs stay short; anything longer must be a data URL. */
   LOGO_REMOTE_URL_MAX: 1000,
-  /** Raw file picked in the browser, before compression. */
-  LOGO_UPLOAD_MAX_BYTES: 8 * 1024 * 1024,
+  /** Raw file picked in the browser, before compression. iPhone photos are often 5-15 MB. */
+  LOGO_UPLOAD_MAX_BYTES: 25 * 1024 * 1024,
   /** Budget for the encoded data URL (~525 KB of image bytes). */
   LOGO_DATA_URL_MAX_CHARS: 700_000,
   /** Firestore hard limit for one document. */

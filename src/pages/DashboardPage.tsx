@@ -615,7 +615,7 @@ export function DashboardPage() {
                             <input
                               ref={fileInputRef}
                               type="file"
-                              accept="image/png,image/jpeg,image/webp"
+                              accept="image/*"
                               onChange={handleLogoFileChange}
                               className="hidden"
                             />
