@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# dev preview build (mock Firebase)
+dist-preview/
+
+# AI Studio scratch artifacts (screenshots, brain notes)
+.aistudio/

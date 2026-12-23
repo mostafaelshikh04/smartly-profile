@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+/*
+ * Smartly brand palette
+ * ---------------------
+ * Black  #0B0B0F — primary ink, dark surfaces, primary dark buttons
+ * Cyan   #00C2FF — accent only: fills, borders, icons, highlights on dark
+ * White  #FFFFFF — surfaces and text on black
+ *
+ * Cyan is a light colour (contrast 2.07:1 on white), so:
+ *  - never put white text on a cyan fill; use brand-black ink instead (9.5:1)
+ *  - never use cyan for body text on white; use cyan-ink #007A9E (4.91:1)
+ */
+@theme {
+  --color-brand-black: #0B0B0F;
+  --color-brand-black-soft: #14141A;
+  --color-brand-black-deep: #06060A;
+  --color-brand-line: #24242E;
+
+  --color-cyan-500: #00C2FF;
+  --color-cyan-400: #4FD3FF;
+  --color-cyan-600: #00A9DB;
+  --color-cyan-ink: #007A9E;
+  --color-cyan-50: #E6F8FF;
+
+  --color-canvas: #F5F6F8;
+  --color-ink: #0B0B0F;
+  --color-ink-secondary: #4A4A55;
+  --color-ink-muted: #6B6B78;
+
+  --font-sans: "Plus Jakarta Sans", "Cairo", system-ui, -apple-system, sans-serif;
+  --font-arabic: "Cairo", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html[dir="rtl"] {
+    font-family: var(--font-arabic);
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  ::selection {
+    background-color: rgb(0 194 255 / 0.25);
+    color: var(--color-brand-black);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid var(--color-cyan-500);
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* Brand dot used in the wordmark: Smartly + cyan full stop */
+.brand-dot::after {
+  content: "";
+  display: inline-block;
+  width: 0.32em;
+  height: 0.32em;
+  margin-inline-start: 0.12em;
+  border-radius: 9999px;
+  background-color: var(--color-cyan-500);
+  vertical-align: baseline;
+}
+
+/* Ambient cyan glow + hairline grid for dark brand surfaces */
+.brand-surface {
+  background-color: var(--color-brand-black);
+  background-image:
+    radial-gradient(60% 45% at 50% -10%, rgb(0 194 255 / 0.22), transparent 70%),
+    radial-gradient(45% 35% at 50% 110%, rgb(0 194 255 / 0.1), transparent 70%);
+}
+
+.brand-grid {
+  background-image:
+    linear-gradient(rgb(0 194 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(0 194 255 / 0.07) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(80% 60% at 50% 0%, black, transparent 85%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

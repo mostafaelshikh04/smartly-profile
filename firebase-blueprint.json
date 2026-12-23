@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "description": "Administrator email address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Registered Smartly Tech customer or administrator account metadata (PII isolated).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "description": "Unique account email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "admin"],
+          "description": "Access control role."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Platform access status controlled by admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["uid", "email", "role", "accountStatus", "createdAt"]
+    },
+    "Profile": {
+      "title": "Profile",
+      "description": "Single public business profile owned by one customer account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching document ID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9](?:[a-z0-9\\-_]{1,30}[a-z0-9])$",
+          "description": "Permanent unique URL slug (smartlytech.com/username)."
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public business display name."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Short business tagline or overview."
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^($|https://.+)",
+          "description": "HTTPS URL for uploaded business logo in Firebase Storage."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ar"],
+          "description": "Default public profile display language."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Synced by admin accountStatus so deactivated accounts are hidden publicly without exposing user email PII."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": ["uid", "username", "businessName", "description", "logoUrl", "language", "updatedAt"]
+    },
+    "Slug": {
+      "title": "Slug",
+      "description": "Immutable permanent username-to-UID uniqueness index.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9](?:[a-z0-9\\-_]{1,30}[a-z0-9])$",
+          "description": "Unique permanent slug matching document ID."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID referenced by this permanent URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the slug was assigned."
+        }
+      },
+      "required": ["username", "uid", "createdAt"]
+    },
+    "Link": {
+      "title": "Link",
+      "description": "Business, social, contact, or custom link displayed on a public profile.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Link ID matching document ID."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "facebook",
+            "instagram",
+            "tiktok",
+            "youtube",
+            "linkedin",
+            "snapchat",
+            "x",
+            "whatsapp",
+            "phone",
+            "email",
+            "website",
+            "google_maps",
+            "google_reviews",
+            "instapay",
+            "custom"
+          ],
+          "description": "Supported platform identifier."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Button label shown on the public profile."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "^(https?://|tel:|mailto:).+",
+          "description": "Validated destination URL (blocks javascript: and data:)."
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Icon identifier mapped automatically from platform."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the link is visible on the public profile."
+        },
+        "displayOrder": {
+          "type": "number",
+          "description": "Zero-based display sort order (0 to 500)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last link update."
+        }
+      },
+      "required": ["id", "uid", "platform", "title", "url", "icon", "isActive", "displayOrder", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Trusted admin role membership documents."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "PII-isolated user accounts (email, role, accountStatus)."
+    },
+    "/profiles/{uid}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Exactly one public business profile per user UID."
+    },
+    "/slugs/{username}": {
+      "schema": { "$ref": "#/entities/Slug" },
+      "description": "Immutable permanent URL index preventing duplicate usernames."
+    },
+    "/links/{linkId}": {
+      "schema": { "$ref": "#/entities/Link" },
+      "description": "Social, contact, business, and custom links linked by owner UID."
+    }
+  }
+}

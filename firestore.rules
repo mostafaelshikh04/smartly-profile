@@ -1,0 +1,291 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 32 && slug.matches('^[a-z0-9][a-z0-9\\-_]{1,30}[a-z0-9]$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 254 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    // Supports trusted server-side Firebase Custom Claims (`admin: true`),
+    // Firestore `/admins/{uid}` RBAC anchor doc, and verified initial bootstrap admin.
+    function hasAdminClaim() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'moustfamahmoud04@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return hasAdminClaim()
+        || isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isActiveUser(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.accountStatus == 'active';
+    }
+
+    // --- Validation Blueprints (No existing() or diff() inside helpers) ---
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUser(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'accountStatus', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'accountStatus', 'createdAt'])
+        && data.uid is string
+        && data.uid == docId
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && data.role in ['customer', 'admin']
+        && data.accountStatus in ['active', 'inactive']
+        && data.createdAt is timestamp;
+    }
+
+    // logoUrl accepts: empty, a short remote https URL, or an inline
+    // data:image/... base64 logo compressed in the browser (max ~600 KB) and
+    // stored on the profile document. No Firebase Storage bucket is required.
+    function isValidProfile(data, docId) {
+      return data.keys().hasAll(['uid', 'username', 'businessName', 'description', 'logoUrl', 'language', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'businessName', 'description', 'logoUrl', 'language', 'isPublished', 'updatedAt'])
+        && data.uid is string
+        && data.uid == docId
+        && isValidId(data.uid)
+        && isValidSlug(data.username)
+        && data.businessName is string
+        && data.businessName.size() >= 1
+        && data.businessName.size() <= 80
+        && data.description is string
+        && data.description.size() <= 500
+        && data.logoUrl is string
+        && data.logoUrl.size() <= 800000
+        && (
+          data.logoUrl == ''
+          || (data.logoUrl.size() <= 1000 && data.logoUrl.matches('^https://[^\\s]+$'))
+          || data.logoUrl.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$')
+        )
+        && data.language in ['en', 'ar']
+        && (!('isPublished' in data) || data.isPublished is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlugDoc(data, docId) {
+      return data.keys().hasAll(['username', 'uid', 'createdAt'])
+        && data.keys().hasOnly(['username', 'uid', 'createdAt'])
+        && data.username is string
+        && data.username == docId
+        && isValidSlug(data.username)
+        && isValidId(data.uid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlatform(platform) {
+      return platform in [
+        'facebook',
+        'instagram',
+        'tiktok',
+        'youtube',
+        'linkedin',
+        'snapchat',
+        'x',
+        'telegram',
+        'whatsapp',
+        'phone',
+        'email',
+        'website',
+        'google_maps',
+        'google_reviews',
+        'instapay',
+        'vodafone_cash',
+        'custom'
+      ];
+    }
+
+    function isValidLink(data, docId) {
+      return data.keys().hasAll(['id', 'uid', 'platform', 'title', 'url', 'icon', 'isActive', 'displayOrder', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'platform', 'title', 'url', 'icon', 'isActive', 'displayOrder', 'updatedAt'])
+        && data.id is string
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && isValidPlatform(data.platform)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.url is string
+        && data.url.size() >= 1
+        && data.url.size() <= 1000
+        && data.url.matches('^(https?://|tel:|mailto:)[^\\s]+$')
+        && data.icon is string
+        && data.icon.size() >= 1
+        && data.icon.size() <= 40
+        && data.isActive is bool
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    // --- /admins/{uid} ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isValidAdminDoc(incoming())
+        && incoming().createdAt == request.time
+        && (
+          (isBootstrappedAdmin() && request.auth.uid == uid && incoming().email == request.auth.token.email)
+          || isAdmin()
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // --- /users/{uid} (PII Isolated: email) ---
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isValidUser(incoming(), uid)
+        && incoming().createdAt == request.time
+        && (
+          (isAdmin() && incoming().role == 'customer')
+          || (
+            isBootstrappedAdmin()
+            && request.auth.uid == uid
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'admin'
+            && incoming().accountStatus == 'active'
+          )
+        );
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isValidUser(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().role == existing().role
+        && isAdmin()
+        && uid != request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus']);
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // --- /slugs/{username} (Immutable permanent NFC/QR URL index) ---
+    match /slugs/{username} {
+      allow get: if isValidSlug(username);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidSlug(username)
+        && isValidSlugDoc(incoming(), username)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin() && isValidSlug(username);
+    }
+
+    // --- /profiles/{uid} (Exactly one public business profile per user) ---
+    match /profiles/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isValidProfile(incoming(), uid)
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && getAfter(/databases/$(database)/documents/slugs/$(incoming().username)).data.uid == uid;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isValidProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'description', 'logoUrl', 'language', 'isPublished', 'updatedAt']))
+          || (
+            isOwner(uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'description', 'logoUrl', 'language', 'updatedAt'])
+            && isActiveUser(uid)
+          )
+        );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // --- /links/{linkId} ---
+    match /links/{linkId} {
+      allow get: if isValidId(linkId) && (
+        existing().isActive == true
+        || (isSignedIn() && existing().uid == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if resource.data.isActive == true
+        || (isSignedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(linkId)
+        && isValidLink(incoming(), linkId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (incoming().uid == request.auth.uid && isActiveUser(request.auth.uid))
+        )
+        && exists(/databases/$(database)/documents/profiles/$(incoming().uid));
+      allow update: if isSignedIn()
+        && isValidId(linkId)
+        && isValidLink(incoming(), linkId)
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'title', 'url', 'icon', 'isActive', 'displayOrder', 'updatedAt'])
+        && (
+          isAdmin()
+          || (existing().uid == request.auth.uid && isActiveUser(request.auth.uid))
+        );
+      allow delete: if isSignedIn()
+        && isValidId(linkId)
+        && (
+          isAdmin()
+          || (existing().uid == request.auth.uid && isActiveUser(request.auth.uid))
+        );
+    }
+  }
+}
