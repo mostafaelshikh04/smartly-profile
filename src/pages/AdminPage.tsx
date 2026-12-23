@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { getUserFriendlyAuthError } from '../firebase/errors';
+import { getUserFriendlyAuthError, getFirebaseErrorCode } from '../firebase/errors';
 import {
   adminCreateCustomerAccount,
   adminSetAccountStatus,
@@ -33,7 +33,8 @@ import {
 
 export function AdminPage() {
   const { t, toggleLanguage } = useLanguage();
-  const { authReady, firebaseUser, isAdmin, resetPassword, signOut } = useAuth();
+  const { authReady, accountReady, firebaseUser, isAdmin, resetPassword, signOut, signInWithGoogle } =
+    useAuth();
   const navigate = useNavigate();
 
   const [customers, setCustomers] = useState<CustomerOverview[]>([]);
@@ -54,6 +55,7 @@ export function AdminPage() {
   const [formError, setFormError] = useState('');
 
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [adminAuthError, setAdminAuthError] = useState('');
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setToast({ type, text });
@@ -221,7 +223,28 @@ export function AdminPage() {
     navigate('/', { replace: true });
   };
 
-  if (!authReady || loading) {
+  const handleSwitchAdminAccount = async () => {
+    setAdminAuthError('');
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      const code = getFirebaseErrorCode(err);
+      if (code === 'auth/unauthorized-domain') {
+        setAdminAuthError(t.auth.unauthorizedDomain);
+      } else if (code === 'auth/popup-blocked') {
+        setAdminAuthError(t.auth.popupBlocked);
+      } else {
+        setAdminAuthError(t.common.errorGeneric);
+      }
+    }
+  };
+
+  const handleSignOutToLogin = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
+
+  if (!authReady || !accountReady || loading) {
     return (
       <div className="min-h-screen bg-[#F5F6F8] flex items-center justify-center">
         <p className="text-sm font-medium text-slate-600">{t.common.loading}</p>
@@ -235,9 +258,40 @@ export function AdminPage() {
         <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 text-center">
           <h1 className="text-xl font-bold text-[#0B0B0F]">{t.admin.notAuthorizedTitle}</h1>
           <p className="mt-2 text-sm text-slate-600">{t.admin.notAuthorizedBody}</p>
+          {firebaseUser?.email && (
+            <p className="mt-3 text-xs font-semibold text-slate-500 break-all" dir="ltr">
+              {t.admin.signedInAs} {firebaseUser.email}
+            </p>
+          )}
+
+          {adminAuthError && (
+            <div
+              role="alert"
+              className="mt-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700 leading-relaxed"
+            >
+              {adminAuthError}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSwitchAdminAccount}
+            className="mt-5 w-full min-h-[46px] rounded-lg bg-[#0B0B0F] text-white text-sm font-semibold hover:bg-[#1C1C24] transition-colors cursor-pointer"
+          >
+            {t.auth.adminGoogleBtn}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSignOutToLogin}
+            className="mt-2 w-full min-h-[46px] rounded-lg border border-slate-300 bg-white text-[#0B0B0F] text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            {t.nav.signOut}
+          </button>
+
           <Link
             to="/dashboard"
-            className="mt-6 inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0B0B0F] text-white text-sm font-semibold hover:bg-[#1C1C24] transition-colors"
+            className="mt-4 inline-flex items-center justify-center text-sm font-semibold text-slate-600 hover:text-[#0B0B0F] transition-colors"
           >
             {t.admin.returnDashboard}
           </Link>

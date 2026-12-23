@@ -72,6 +72,9 @@ export const TRANSLATIONS = {
       noSignupNote: 'No public registration. Customer accounts are created exclusively by Smartly Tech administrators.',
       adminGoogleDivider: 'Or administrator setup',
       adminGoogleBtn: 'Continue with Google (Admin)',
+      unauthorizedDomain:
+        'Google sign-in is blocked for this web address. Open the app from its usual link and try again.',
+      popupBlocked: 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.',
       invalidCredentials: 'Incorrect email or password. Please try again.',
       emailDisabledNote:
         'Email/Password sign-in is not enabled yet in the Firebase Console. Please enable it under Authentication > Sign-in method, or use Admin Google Sign-In below.',
@@ -229,6 +232,7 @@ export const TRANSLATIONS = {
       statusUpdatedToast: 'Account status updated.',
       notAuthorizedTitle: 'Administrator Access Required',
       notAuthorizedBody: 'This page is restricted to verified Smartly Tech administrators.',
+      signedInAs: 'Signed in as',
       returnDashboard: 'Go to Dashboard',
     },
     publicProfile: {
@@ -325,6 +329,8 @@ export const TRANSLATIONS = {
       noSignupNote: 'لا يوجد تسجيل عام. يتم إنشاء حسابات العملاء حصرياً عبر مدير سمارتلي تك.',
       adminGoogleDivider: 'أو إعداد المدير',
       adminGoogleBtn: 'المتابعة بحساب Google (المدير)',
+      unauthorizedDomain: 'تسجيل الدخول بحساب Google غير مسموح من هذا العنوان. افتح التطبيق من رابطه المعتاد وحاول مرة أخرى.',
+      popupBlocked: 'قام المتصفح بمنع نافذة تسجيل الدخول بحساب Google. اسمح بالنوافذ المنبثقة لهذا الموقع وحاول مرة أخرى.',
       invalidCredentials: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
       emailDisabledNote:
         'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل بعد في Firebase Console. يرجى تفعيله من Authentication > Sign-in method أو استخدام دخول المدير بحساب Google أدناه.',
@@ -481,6 +487,7 @@ export const TRANSLATIONS = {
       statusUpdatedToast: 'تم تحديث حالة الحساب.',
       notAuthorizedTitle: 'مطلوب صلاحية المدير',
       notAuthorizedBody: 'هذه الصفحة مخصصة لمديري سمارتلي تك المعتمدين فقط.',
+      signedInAs: 'مسجّل الدخول باسم',
       returnDashboard: 'العودة للوحة التحكم',
     },
     publicProfile: {

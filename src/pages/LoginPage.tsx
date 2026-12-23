@@ -3,12 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, Lock } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { getUserFriendlyAuthError } from '../firebase/errors';
+import { getUserFriendlyAuthError, getFirebaseErrorCode } from '../firebase/errors';
 import { isValidEmail } from '../utils/validation';
 
 export function LoginPage() {
   const { dir, t, toggleLanguage } = useLanguage();
-  const { authReady, firebaseUser, isAdmin, signInWithEmail, signInWithGoogle, resetPassword } =
+  const { authReady, accountReady, firebaseUser, isAdmin, signInWithEmail, signInWithGoogle, resetPassword } =
     useAuth();
   const navigate = useNavigate();
 
@@ -20,10 +20,12 @@ export function LoginPage() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    if (authReady && firebaseUser) {
+    // Wait for the admin/user records before choosing the landing page, otherwise an
+    // admin is sent to the merchant dashboard before the admin check finishes.
+    if (authReady && accountReady && firebaseUser) {
       navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
     }
-  }, [authReady, firebaseUser, isAdmin, navigate]);
+  }, [authReady, accountReady, firebaseUser, isAdmin, navigate]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -88,8 +90,15 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await signInWithGoogle();
-    } catch {
-      setError(t.common.errorGeneric);
+    } catch (err) {
+      const code = getFirebaseErrorCode(err);
+      if (code === 'auth/unauthorized-domain') {
+        setError(t.auth.unauthorizedDomain);
+      } else if (code === 'auth/popup-blocked') {
+        setError(t.auth.popupBlocked);
+      } else {
+        setError(t.common.errorGeneric);
+      }
     } finally {
       setSubmitting(false);
     }

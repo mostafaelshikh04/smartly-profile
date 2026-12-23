@@ -25,6 +25,8 @@ import type { UserRecord } from '../types/models';
 
 interface AuthContextValue {
   authReady: boolean;
+  /** True once the admin/user records for the current session have been read. */
+  accountReady: boolean;
   firebaseUser: User | null;
   userRecord: UserRecord | null;
   isAdmin: boolean;
@@ -41,14 +43,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
+  const [accountReady, setAccountReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [userRecord, setUserRecord] = useState<UserRecord | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
   const hydrateAccount = useCallback(async (user: User | null) => {
+    setAccountReady(false);
     if (!user) {
       setUserRecord(null);
       setIsAdmin(false);
+      setAccountReady(true);
       return;
     }
 
@@ -70,6 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Fail closed: never grant admin access if server-side verification fails.
       setUserRecord(null);
       setIsAdmin(false);
+    } finally {
+      setAccountReady(true);
     }
   }, []);
 
@@ -114,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         authReady,
+        accountReady,
         firebaseUser,
         userRecord,
         isAdmin,
