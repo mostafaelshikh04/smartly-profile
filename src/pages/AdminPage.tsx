@@ -23,6 +23,7 @@ import {
 } from '../firebase/services';
 import type { CustomerOverview, Language } from '../types/models';
 import {
+import { getBasePath } from '../utils/validation';
   getDisplayDomainUrl,
   getPublicHost,
   isValidEmail,
@@ -379,7 +380,7 @@ export function AdminPage() {
                         <td className="py-3.5 px-4 font-mono text-xs text-slate-600" dir="ltr">
                           {row.profile ? (
                             <a
-                              href={`/${row.profile.username}`}
+                              href={`${getBasePath()}/${row.profile.username}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-[#007A9E] hover:underline"

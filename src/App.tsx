@@ -11,7 +11,6 @@ import { AdminPage } from './pages/AdminPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
-import { LogoTestPage } from './pages/LogoTestPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
 import { getBasePath } from './utils/validation';
@@ -29,7 +28,6 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/admin" element={<AdminPage />} />
-              <Route path="/logo-test" element={<LogoTestPage />} />
               <Route path="/:username" element={<PublicProfilePage />} />
               {/* Static hosts rewrite unknown paths to index.html, so this
                   catch-all keeps deep links from rendering a blank page. */}

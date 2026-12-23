@@ -17,6 +17,7 @@ import {
 } from '../utils/validation';
 import { getPlatformTileColor } from './brandMarks';
 import { PlatformIcon } from './PlatformIcon';
+import { getBasePath } from '../utils/validation';
 
 interface PublicProfileViewProps {
   profile: Pick<ProfileRecord, 'username' | 'businessName' | 'description' | 'logoUrl' | 'language'>;
@@ -255,7 +256,7 @@ export function PublicProfileView({
       <div aria-hidden="true" className="brand-grid pointer-events-none absolute inset-0" />
       <div className="relative mx-auto flex min-h-svh w-full max-w-[560px] flex-col px-4 py-5 sm:px-6 sm:py-6">
         <header className="flex items-center justify-between gap-4">
-          <a href="/" dir="ltr" className="brand-dot text-sm font-bold tracking-tight text-white">
+          <a href={`${getBasePath()}/`} dir="ltr" className="brand-dot text-sm font-bold tracking-tight text-white">
             Smartly
           </a>
           <span className="text-[11px] font-medium tracking-wide text-white/45">NFC · QR</span>
@@ -265,7 +266,7 @@ export function PublicProfileView({
 
         <footer className="flex flex-col items-center gap-2 text-center">
           <p className="text-[11px] leading-relaxed text-white/55">{t.publicProfile.scanHint}</p>
-          <a href="/" className="text-[11px] font-semibold text-white/70 transition-colors hover:text-[#00C2FF]">
+          <a href={`${getBasePath()}/`} className="text-[11px] font-semibold text-white/70 transition-colors hover:text-[#00C2FF]">
             {t.publicProfile.poweredBy}
           </a>
         </footer>

@@ -49,6 +49,7 @@ import type { Language, LinkRecord, PlatformId, ProfileRecord } from '../types/m
 import { getPlatformLabel, PLATFORMS } from '../utils/platforms';
 import { getPlatformTileColor } from '../components/brandMarks';
 import {
+import { getBasePath } from '../utils/validation';
   assignDisplayOrders,
   getDisplayDomainUrl,
   moveItem,
@@ -427,7 +428,7 @@ export function DashboardPage() {
 
           {profile && (
             <a
-              href={`/${profile.username}`}
+              href={`${getBasePath()}/${profile.username}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-[#00C2FF] text-[#0B0B0F] text-xs font-semibold hover:bg-[#00A9DB] transition-colors whitespace-nowrap shrink-0"

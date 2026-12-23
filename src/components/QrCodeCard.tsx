@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Check, Copy, Download, ExternalLink, Smartphone } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { buildPublicProfileUrl, getDisplayDomainUrl } from '../utils/validation';
+import { getBasePath } from '../utils/validation';
 
 interface QrCodeCardProps {
   username: string;
@@ -117,7 +118,7 @@ export function QrCodeCard({ username, businessName }: QrCodeCardProps) {
             </button>
 
             <a
-              href={`/${username}`}
+              href={`${getBasePath()}/${username}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold text-[#007A9E] transition-colors hover:bg-[#E6F8FF]"
