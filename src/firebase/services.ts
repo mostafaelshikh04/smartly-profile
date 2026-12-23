@@ -3,7 +3,9 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromCache,
   getDocs,
+  getDocsFromCache,
   limit,
   orderBy,
   query,
@@ -166,6 +168,50 @@ export async function getPublicProfileByUsername(rawUsername: string): Promise<{
     return { profile, links };
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, linksPath);
+  }
+}
+
+/**
+ * Device-cache read of a public profile. A visitor never needs a session, and a
+ * repeat visit should not wait on the network: this returns whatever Firestore
+ * already holds locally, or null when nothing is cached yet.
+ */
+export async function getCachedPublicProfileByUsername(rawUsername: string): Promise<{
+  profile: ProfileRecord | null;
+  links: LinkRecord[];
+} | null> {
+  const slug = normalizeSlug(rawUsername);
+  if (!isValidSlug(slug)) return null;
+
+  try {
+    const slugSnap = await getDocFromCache(doc(db, SLUGS_COL, slug));
+    if (!slugSnap.exists()) return null;
+    const slugData = slugSnap.data() as SlugRecord;
+
+    const [profileSnap, linksSnap] = await Promise.all([
+      getDocFromCache(doc(db, PROFILES_COL, slugData.uid)),
+      getDocsFromCache(
+        query(
+          collection(db, LINKS_COL),
+          where('uid', '==', slugData.uid),
+          where('isActive', '==', true),
+          limit(VALIDATION_LIMITS.MAX_LINKS_PER_PROFILE)
+        )
+      ),
+    ]);
+
+    if (!profileSnap.exists()) return null;
+    const profile = profileSnap.data() as ProfileRecord;
+    const links =
+      profile.isPublished === false
+        ? []
+        : linksSnap.docs
+            .map((d) => d.data() as LinkRecord)
+            .sort((a, b) => a.displayOrder - b.displayOrder);
+    return { profile, links };
+  } catch {
+    // Nothing cached for this visitor yet.
+    return null;
   }
 }
 

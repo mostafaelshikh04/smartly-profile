@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicProfileView } from '../components/PublicProfileView';
 import { useLanguage } from '../contexts/LanguageContext';
-import { getPublicProfileByUsername } from '../firebase/services';
+import { getCachedPublicProfileByUsername, getPublicProfileByUsername } from '../firebase/services';
 import type { LinkRecord, ProfileRecord } from '../types/models';
 import { getDisplayDomainUrl } from '../utils/validation';
 
@@ -37,8 +37,21 @@ export function PublicProfilePage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      setLoading(true);
       setError(false);
+
+      // Repeat visits paint from the device cache immediately, then refresh in
+      // the background. A visitor never needs a session to read a public profile.
+      const cached = await getCachedPublicProfileByUsername(username);
+      if (!active) return;
+      if (cached?.profile) {
+        setProfile(cached.profile);
+        setLinks(cached.links);
+        setLoading(false);
+        document.title = `${cached.profile.businessName} — Smartly Tech`;
+      } else {
+        setLoading(true);
+      }
+
       try {
         const result = await getPublicProfileByUsername(username);
         if (!active) return;

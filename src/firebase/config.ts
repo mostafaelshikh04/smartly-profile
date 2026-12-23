@@ -5,11 +5,30 @@ import {
   GoogleAuthProvider,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { doc, getDocFromServer, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+/**
+ * Firestore with a persistent (IndexedDB) cache, so a repeat visit can paint a
+ * public profile from data already on the device instead of waiting for the
+ * network. Falls back to the in-memory cache where IndexedDB is unavailable
+ * (private mode, older browsers).
+ */
+function createDb() {
+  try {
+    return initializeFirestore(
+      app,
+      { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return initializeFirestore(app, {}, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createDb();
 export const auth = getAuth(app);
 
 export const googleProvider = new GoogleAuthProvider();
@@ -56,4 +75,8 @@ async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
+// Only worth a round trip while developing: on the live site it competes with
+// the reads the page actually needs.
+if (import.meta.env.DEV) {
+  void testConnection();
+}
