@@ -26,12 +26,40 @@ function PublicShell({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Last rendered copy of a public profile, kept per username so a repeat visit
+ * paints before the Firebase SDK has even loaded. Refreshed from Firestore on
+ * every visit.
+ */
+const PROFILE_CACHE_PREFIX = 'smartly_public_profile_v1:';
+
+function readLocalProfile(username: string): { profile: ProfileRecord; links: LinkRecord[] } | null {
+  try {
+    const raw = window.localStorage.getItem(PROFILE_CACHE_PREFIX + username);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { profile?: ProfileRecord; links?: LinkRecord[] };
+    if (!parsed?.profile?.businessName) return null;
+    return { profile: parsed.profile, links: parsed.links ?? [] };
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalProfile(username: string, profile: ProfileRecord, links: LinkRecord[]): void {
+  try {
+    window.localStorage.setItem(PROFILE_CACHE_PREFIX + username, JSON.stringify({ profile, links }));
+  } catch {
+    // Storage full or blocked: the network copy still renders.
+  }
+}
+
 export function PublicProfilePage() {
   const { username = '' } = useParams();
   const { t } = useLanguage();
-  const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<ProfileRecord | null>(null);
-  const [links, setLinks] = useState<LinkRecord[]>([]);
+  const initialCache = readLocalProfile(username);
+  const [loading, setLoading] = useState(!initialCache);
+  const [profile, setProfile] = useState<ProfileRecord | null>(initialCache?.profile ?? null);
+  const [links, setLinks] = useState<LinkRecord[]>(initialCache?.links ?? []);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -58,6 +86,7 @@ export function PublicProfilePage() {
         setLinks(result.links);
         if (result.profile) {
           document.title = `${result.profile.businessName} — Smartly Tech`;
+          writeLocalProfile(username, result.profile, result.links);
         }
       } catch {
         if (active) setError(true);
