@@ -372,8 +372,12 @@ export function DashboardPage() {
       }
       setLinkModalOpen(false);
       showToast('success', t.dashboard.links.linkSaved);
-    } catch {
-      showToast('error', t.common.errorGeneric);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      showToast(
+        'error',
+        code === 'permission-denied' ? t.dashboard.links.linkRejected : t.common.errorGeneric
+      );
     } finally {
       setSavingLink(false);
     }

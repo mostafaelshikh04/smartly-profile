@@ -4,7 +4,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import type { LinkRecord, PlatformId } from '../types/models';
 import { getPlatformLabel, PLATFORM_CATEGORIES, PLATFORM_MAP, PLATFORMS } from '../utils/platforms';
 import { getPlatformTileColor } from './brandMarks';
-import { formatPlatformUrl, validateLinkInput, VALIDATION_LIMITS } from '../utils/validation';
+import { formatPlatformUrl, validateLinkInput, VALIDATION_LIMITS, type LinkUrlErrorCode } from '../utils/validation';
 import { PlatformIcon } from './PlatformIcon';
 
 interface LinkModalProps {
@@ -35,6 +35,7 @@ export function LinkModal({
   const [rawUrl, setRawUrl] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [errors, setErrors] = useState<{ title?: string; url?: string }>({});
+  const [urlError, setUrlError] = useState<LinkUrlErrorCode | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
@@ -50,6 +51,7 @@ export function LinkModal({
       setIsActive(true);
     }
     setErrors({});
+    setUrlError(undefined);
   }, [open, editingLink, initialPlatform, language]);
 
   if (!open) return null;
@@ -71,6 +73,7 @@ export function LinkModal({
     const result = validateLinkInput({ platform, title, rawUrl });
     if (!result.valid) {
       setErrors(result.errors);
+      setUrlError(result.urlError);
       return;
     }
     await onSave({
@@ -172,11 +175,27 @@ export function LinkModal({
               onChange={(e) => {
                 setRawUrl(e.target.value);
                 setErrors((prev) => ({ ...prev, url: undefined }));
+                setUrlError(undefined);
+              }}
+              onPaste={(e) => {
+                // InstaPay and similar apps copy a whole share block; keep the link only.
+                const pasted = e.clipboardData.getData('text');
+                if (!pasted || !/\s/.test(pasted.trim())) return;
+                const cleaned = formatPlatformUrl(platform, pasted);
+                if (!cleaned) return;
+                e.preventDefault();
+                setRawUrl(cleaned);
+                setErrors((prev) => ({ ...prev, url: undefined }));
+                setUrlError(undefined);
               }}
               placeholder={language === 'ar' ? meta.placeholderAr : meta.placeholderEn}
               className="w-full min-h-[44px] px-3.5 rounded-lg border border-slate-300 text-sm font-mono text-[#0B0B0F] placeholder:text-slate-400"
             />
-            {errors.url && <p className="mt-1.5 text-xs text-red-600">{errors.url}</p>}
+            {errors.url && (
+              <p className="mt-1.5 text-xs text-red-600">
+                {urlError === 'pastedBlock' ? t.dashboard.links.urlPastedBlock : t.dashboard.links.urlInvalid}
+              </p>
+            )}
             {formattedPreview && !errors.url && (
               <p className="mt-1.5 text-xs text-slate-500 break-all">
                 <span>{t.dashboard.links.formattedPreview} </span>

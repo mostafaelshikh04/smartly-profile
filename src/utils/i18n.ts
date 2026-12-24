@@ -165,6 +165,10 @@ export const TRANSLATIONS = {
         savingLinkBtn: 'Saving...',
         linkSaved: 'Link saved.',
         linkDeleted: 'Link deleted.',
+        urlInvalid: 'Enter a valid link, phone number, email, or handle.',
+        urlPastedBlock:
+          'That looks like the whole share message. Paste only the link, for example https://ipn.eg/S/name/instapay/xxxx.',
+        linkRejected: 'That link was rejected. Check it and try again.',
       },
       qr: {
         heading: 'QR Code & NFC Integration',
@@ -420,6 +424,10 @@ export const TRANSLATIONS = {
         savingLinkBtn: 'جارٍ الحفظ...',
         linkSaved: 'تم حفظ الرابط.',
         linkDeleted: 'تم حذف الرابط.',
+        urlInvalid: 'أدخل رابطًا أو رقم هاتف أو بريدًا أو اسم مستخدم صحيحًا.',
+        urlPastedBlock:
+          'يبدو أنك لصقت رسالة المشاركة كاملة. الصق الرابط فقط، مثل https://ipn.eg/S/name/instapay/xxxx.',
+        linkRejected: 'تم رفض الرابط. تحقق منه وحاول مرة أخرى.',
       },
       qr: {
         heading: 'تكامل QR و NFC',

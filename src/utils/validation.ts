@@ -42,7 +42,11 @@ export const ALLOWED_LOGO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
 export const SLUG_REGEX = /^[a-z0-9][a-z0-9\-_]{1,30}[a-z0-9]$/;
 export const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-export const SAFE_LINK_URL_REGEX = /^(https?:\/\/|tel:|mailto:).+/i;
+export const SAFE_LINK_URL_REGEX = /^(https?:\/\/|tel:|mailto:)\S+$/i;
+/** First http(s) URL inside pasted text, e.g. InstaPay's whole share block. */
+export const URL_IN_TEXT_REGEX = /https?:\/\/[^\s<>"']+/i;
+/** Punctuation that clings to a URL copied out of a sentence. */
+const TRAILING_URL_PUNCTUATION = /[)\],.;:!?'"»،]+$/;
 export const SAFE_HTTPS_URL_REGEX = /^https:\/\/.+/i;
 /** Inline, canvas-compressed logos stored on the profile document. */
 export const DATA_IMAGE_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i;
@@ -134,29 +138,46 @@ export function isSafeCoverUrl(url: string): boolean {
   return isDataImageUrl(trimmed);
 }
 
+/**
+ * Pulls the usable link out of whatever was pasted. InstaPay and similar apps
+ * copy a whole share block (URL plus "Click the link..." plus "Powered by"),
+ * and only the first URL in it is the link.
+ */
+export function extractLinkValue(rawValue: string): string {
+  const normalized = rawValue.replace(/[\u00A0\u200B-\u200D\uFEFF]/g, ' ').trim();
+  if (!normalized) return '';
+  const urlMatch = normalized.match(URL_IN_TEXT_REGEX);
+  if (urlMatch) return urlMatch[0].replace(TRAILING_URL_PUNCTUATION, '');
+  // Without a URL only a lone token can still be a handle, number or address.
+  return /\s/.test(normalized) ? '' : normalized.replace(TRAILING_URL_PUNCTUATION, '');
+}
+
 export function formatPlatformUrl(platform: PlatformId, rawValue: string): string {
-  const value = rawValue.trim();
-  if (!value) return '';
+  const raw = rawValue.replace(/[\u00A0\u200B-\u200D\uFEFF]/g, ' ').trim();
+  if (!raw) return '';
 
   // Block dangerous schemes immediately
-  if (/^(javascript|data|vbscript|file):/i.test(value)) {
+  if (/^(javascript|data|vbscript|file):/i.test(raw)) {
     return '';
   }
+
+  const value = extractLinkValue(raw);
 
   switch (platform) {
     case 'whatsapp': {
       if (/^https?:\/\//i.test(value)) return value;
-      const digits = value.replace(/[^\d]/g, '');
+      const digits = (value || raw).replace(/[^\d]/g, '');
       return digits ? `https://wa.me/${digits}` : '';
     }
     case 'phone': {
-      if (/^tel:/i.test(value)) return value;
-      const cleaned = value.replace(/[^\d+]/g, '');
+      if (/^tel:/i.test(raw)) return raw;
+      const cleaned = (value || raw).replace(/[^\d+]/g, '');
       return cleaned ? `tel:${cleaned}` : '';
     }
     case 'email': {
-      if (/^mailto:/i.test(value)) return value;
-      return EMAIL_REGEX.test(value) ? `mailto:${value}` : '';
+      if (/^mailto:/i.test(raw)) return raw;
+      const candidate = (value || raw).trim();
+      return EMAIL_REGEX.test(candidate) ? `mailto:${candidate}` : '';
     }
     case 'instagram': {
       if (/^https?:\/\//i.test(value)) return value;
@@ -190,8 +211,13 @@ export function formatPlatformUrl(platform: PlatformId, rawValue: string): strin
     }
     case 'instapay': {
       if (/^https?:\/\//i.test(value)) return value;
-      if (value.includes('@') || /^[a-zA-Z0-9._-]+$/.test(value)) {
-        return `https://ipn.eg/S/${value.replace(/^@/, '')}/instapay`;
+      // A share block can carry the address even when its URL was not copied.
+      const addressInText = raw.match(/[a-zA-Z0-9._-]+@instapay\b/i)?.[0] ?? '';
+      const candidate = (addressInText || value).replace(/^@/, '');
+      if (!candidate) return '';
+      if (/^ipn\.eg\//i.test(candidate)) return `https://${candidate}`;
+      if (/^[a-zA-Z0-9._-]+@instapay$/i.test(candidate) || /^[a-zA-Z0-9._-]+$/.test(candidate)) {
+        return `https://ipn.eg/S/${candidate}/instapay`;
       }
       return '';
     }
@@ -238,6 +264,9 @@ export function validateProfileInput(input: {
   return { valid: Object.keys(errors).length === 0, errors };
 }
 
+/** Why a link field was rejected: nothing usable, or a pasted block of text. */
+export type LinkUrlErrorCode = 'invalid' | 'pastedBlock';
+
 export function validateLinkInput(input: {
   platform: PlatformId;
   title: string;
@@ -246,22 +275,26 @@ export function validateLinkInput(input: {
   valid: boolean;
   formattedUrl: string;
   errors: Partial<Record<'title' | 'url', string>>;
+  urlError?: LinkUrlErrorCode;
 } {
   const errors: Partial<Record<'title' | 'url', string>> = {};
   const title = input.title.trim();
   const formattedUrl = formatPlatformUrl(input.platform, input.rawUrl);
+  let urlError: LinkUrlErrorCode | undefined;
 
   if (title.length < VALIDATION_LIMITS.LINK_TITLE_MIN || title.length > VALIDATION_LIMITS.LINK_TITLE_MAX) {
     errors.title = 'Link title must be between 1 and 80 characters.';
   }
   if (!formattedUrl || !isSafeHref(formattedUrl)) {
     errors.url = 'Please enter a valid link, phone number, email, or handle.';
+    urlError = /\s/.test(input.rawUrl.trim()) ? 'pastedBlock' : 'invalid';
   }
 
   return {
     valid: Object.keys(errors).length === 0,
     formattedUrl,
     errors,
+    urlError,
   };
 }
 

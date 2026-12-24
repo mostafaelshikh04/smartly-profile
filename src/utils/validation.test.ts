@@ -49,6 +49,33 @@ test('formatPlatformUrl formats contact and social handles cleanly', () => {
   assert.equal(formatPlatformUrl('instapay', 'nilecafe@instapay'), 'https://ipn.eg/S/nilecafe@instapay/instapay');
 });
 
+test('formatPlatformUrl pulls the link out of a pasted InstaPay share block', () => {
+  const blob =
+    'https://ipn.eg/S/mostafaelsheikh04/instapay/1aqcxf\n' +
+    'Click the link to send money to mostafaelsheikh04@instapay\n' +
+    'Powered by InstaPay';
+  assert.equal(
+    formatPlatformUrl('instapay', blob),
+    'https://ipn.eg/S/mostafaelsheikh04/instapay/1aqcxf'
+  );
+  assert.equal(isSafeHref(formatPlatformUrl('instapay', blob)), true);
+  // A share block whose URL was not copied still carries the address.
+  assert.equal(
+    formatPlatformUrl('instapay', 'Click the link to send money to mostafaelsheikh04@instapay'),
+    'https://ipn.eg/S/mostafaelsheikh04@instapay/instapay'
+  );
+  // Bare ipn.eg links get their scheme.
+  assert.equal(formatPlatformUrl('instapay', 'ipn.eg/S/nile/instapay'), 'https://ipn.eg/S/nile/instapay');
+  const saved = validateLinkInput({ platform: 'instapay', title: 'InstaPay', rawUrl: blob });
+  assert.equal(saved.valid, true);
+  assert.equal(saved.urlError, undefined);
+  const junk = validateLinkInput({ platform: 'instapay', title: 'InstaPay', rawUrl: 'Powered by InstaPay only' });
+  assert.equal(junk.valid, false);
+  assert.equal(junk.urlError, 'pastedBlock');
+  // The stored value can never contain whitespace: the Firestore rule rejects it.
+  assert.equal(isSafeHref('https://ipn.eg/S/a/instapay Click the link'), false);
+});
+
 test('formatPlatformUrl and isSafeHref block dangerous schemes', () => {
   assert.equal(formatPlatformUrl('custom', 'javascript:alert(1)'), '');
   assert.equal(formatPlatformUrl('website', 'data:text/html,<script>alert(1)</script>'), '');
